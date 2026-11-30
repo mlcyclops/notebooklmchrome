@@ -329,8 +329,12 @@ async function watchTick() {
   }
 }
 
+// Node's largest timer delay; anything above it (or Infinity) silently becomes 1ms.
+const MAX_WATCH_INTERVAL_MS = 2147483647;
+
 app.post('/api/watch', async (req, res) => {
-  const intervalMs = Math.max(5000, Number(req.body && req.body.intervalMs) || 60000);
+  let intervalMs = Math.max(5000, Number(req.body && req.body.intervalMs) || 60000);
+  if (intervalMs > MAX_WATCH_INTERVAL_MS) intervalMs = MAX_WATCH_INTERVAL_MS;
   watchState.intervalMs = intervalMs;
   watchState.autoGenerate = !!(req.body && req.body.autoGenerate);
   watchState.baseline = await getSnapshot(); // baseline = now, so only future changes fire
