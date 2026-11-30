@@ -13,6 +13,11 @@ on:
       - 'v*'
   workflow_dispatch:
 
+# Read-only token: checkout only reads the repo, upload-artifact uses the
+# runtime token, and electron-builder runs with --publish never.
+permissions:
+  contents: read
+
 jobs:
   build:
     strategy:
