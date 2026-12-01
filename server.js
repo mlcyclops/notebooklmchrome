@@ -10,14 +10,33 @@ const pipeline = require('./lib/automation-pipeline');
 const PORT = process.env.PORT || 3000;
 const app = express();
 
-app.use(cors());
+// Local-only companion server: bound to the loopback interface (see start()), and browsers may
+// call it only from the NotebookLM site, the Folderizer extension, or Atlas itself (same origin).
+// Requests with no Origin (curl, test-api.js, Node scripts on this machine) are allowed.
+const HOST = '127.0.0.1';
+const LOOPBACK_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
+const TRUSTED_ORIGIN = /^(https:\/\/notebooklm\.google\.com|chrome-extension:\/\/[a-p]{32})$/;
+// The Host check also defeats DNS rebinding (an attacker page whose name resolves to 127.0.0.1).
+function isAllowedRequest(origin, host) {
+  if (!LOOPBACK_HOST.test(host || '')) return false;
+  return !origin || TRUSTED_ORIGIN.test(origin) || origin === `http://${host}`;
+}
+
+app.use((req, res, next) => {
+  if (isAllowedRequest(req.headers.origin, req.headers.host)) return next();
+  res.status(403).json({ error: 'Forbidden: this server only accepts NotebookLM, the extension, and Atlas' });
+});
+app.use(cors({ origin: (origin, cb) => cb(null, Boolean(origin) && TRUSTED_ORIGIN.test(origin)) }));
 app.use(express.json());
 
 // Atlas: the Research & Podcast Studio web app (ADR-0014). Open http://localhost:3000/atlas
 app.use('/atlas', express.static(path.join(__dirname, 'atlas')));
 
 const server = http.createServer(app);
-const wss = new WebSocket.Server({ server });
+const wss = new WebSocket.Server({
+  server,
+  verifyClient: ({ origin, req }) => isAllowedRequest(origin, req.headers.host)
+});
 
 let clients = [];
 const pendingRequests = new Map();
@@ -391,7 +410,7 @@ function start(port) {
   const p = port || PORT;
   return new Promise((resolve, reject) => {
     server.once('error', reject);
-    server.listen(p, () => {
+    server.listen(p, HOST, () => {
       console.log(`====================================================`);
       console.log(`  NotebookLM Companion Server running on port ${p}`);
       console.log(`  WebSocket Server attached to Express Server`);
