@@ -188,6 +188,11 @@ Node.js and installs dependencies for you.
 
 Keep at least one NotebookLM tab open so the extension can service requests.
 
+The server is local-only: it listens on `127.0.0.1`, and browsers may call it only from
+`https://notebooklm.google.com`, the extension, or Atlas itself. Scripts on the same machine
+(`curl`, `test-api.js`) work as before; other devices on your network and other websites get
+no access.
+
 ### API
 
 | Method &amp; Path | Description |
